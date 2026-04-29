@@ -1,9 +1,9 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
-import { Logger } from '@nestjs/common';
+import { Logger, RequestMethod } from '@nestjs/common';
 import 'dotenv/config';
-import { DEFAULT_TIMEZONE, DEFAULT_PORT } from './constants';
+import { DEFAULT_TIMEZONE, API_PREFIX, DEFAULT_PORT } from './constants';
 
 // Set timezone for consistent date handling
 process.env.TZ = process.env.TZ || DEFAULT_TIMEZONE;
@@ -52,6 +52,17 @@ async function bootstrap() {
     optionsSuccessStatus: 204,
   });
 
+  // Set global API prefix
+  const apiPrefix = configService.get<string>('app.apiPrefix') || API_PREFIX;
+  // Keep a simple root health response at `/` (AppController) while prefixing all APIs.
+  app.setGlobalPrefix(apiPrefix, {
+    exclude: [
+      { path: '', method: RequestMethod.GET },
+      // allow GET /api to be a simple health response too
+      { path: apiPrefix, method: RequestMethod.GET },
+    ],
+  });
+
   // Note: Validation is handled by ZodValidationPipe at controller level
   // No need for global ValidationPipe since we're using Zod schemas
 
@@ -70,6 +81,7 @@ async function bootstrap() {
     // Start server on specified port
     await app.listen(port);
     logger.log(`🚀 Server running on port ${port}`);
+    logger.log(`📡 API available at http://localhost:${port}/${apiPrefix}`);
     logger.log(`🌍 Environment: ${configService.get<string>('app.env')}`);
   } catch (error) {
     // Log error and exit on startup failure
