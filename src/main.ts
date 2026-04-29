@@ -62,7 +62,6 @@ async function bootstrap() {
       { path: apiPrefix, method: RequestMethod.GET },
     ],
   });
-
   // Note: Validation is handled by ZodValidationPipe at controller level
   // No need for global ValidationPipe since we're using Zod schemas
 
