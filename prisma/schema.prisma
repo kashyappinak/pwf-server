@@ -1,0 +1,328 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Tenant {
+  id              String           @id @default(uuid())
+  name            String
+  email           String           @unique
+  contactNumber   String?
+  address         String?
+  city            String?
+  state           String?
+  country         String?
+  zipCode         String?
+  isActive        Boolean          @default(true)
+  createdBy       String?
+  createdAt       DateTime         @default(now())
+  updatedBy       String?
+  updatedAt       DateTime         @updatedAt
+  deletedBy       String?
+  deletedAt       DateTime?
+  isDelete        Boolean          @default(false)
+  users           User[]
+  roles           Role[]
+  tenantSettings  TenantSetting?
+  holidays        Holiday[]
+  userRoles       UserRole[]
+  leaveBalances   LeaveBalance[]
+  leaves          Leave[]
+  auditLogs       AuditLog[]
+  permissions     Permission[]
+  rolePermissions RolePermission[]
+  teams           Team[]
+  policies        Policy[]
+}
+
+model User {
+  id            String         @id @default(uuid())
+  tenantId      String
+  name          String
+  email         String         @unique
+  passwordHash  String
+  isActive      Boolean        @default(true)
+  lastLogin     DateTime?
+  createdBy     String?
+  createdAt     DateTime       @default(now())
+  updatedBy     String?
+  updatedAt     DateTime       @updatedAt
+  deletedBy     String?
+  deletedAt     DateTime?
+  isDelete      Boolean        @default(false)
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userRoles     UserRole[]
+  leaveBalances LeaveBalance[]
+  leaves        Leave[]
+  teamMembers   TeamMember[]
+
+  @@index([tenantId])
+}
+
+model Role {
+  id              String           @id @default(uuid())
+  tenantId        String?
+  name            String
+  description     String?
+  isSystem        Boolean          @default(false)
+  createdBy       String?
+  createdAt       DateTime         @default(now())
+  updatedBy       String?
+  updatedAt       DateTime         @updatedAt
+  deletedBy       String?
+  deletedAt       DateTime?
+  isDelete        Boolean          @default(false)
+  tenant          Tenant?          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@unique([name, tenantId], name: "name_tenantId")
+  @@index([tenantId])
+}
+
+model Team {
+  id          String       @id @default(uuid())
+  name        String
+  description String?
+  tenantId    String
+  createdBy   String?
+  createdAt   DateTime     @default(now())
+  updatedBy   String?
+  updatedAt   DateTime     @updatedAt
+  deletedBy   String?
+  deletedAt   DateTime?
+  isDelete    Boolean      @default(false)
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  teamMembers TeamMember[]
+}
+
+model TeamMember {
+  id           String       @id @default(uuid())
+  tenantId     String
+  teamId       String
+  userId       String
+  teamLeaderId String?
+  isLeader     Boolean      @default(false)
+  createdBy    String?
+  createdAt    DateTime     @default(now())
+  updatedBy    String?
+  updatedAt    DateTime     @updatedAt
+  deletedBy    String?
+  deletedAt    DateTime?
+  isDelete     Boolean      @default(false)
+  team         Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamLeader   TeamMember?  @relation("TeamLeaderRelation", fields: [teamLeaderId], references: [id], onDelete: Cascade)
+  teamMembers  TeamMember[] @relation("TeamLeaderRelation")
+}
+
+model UserRole {
+  id         String    @id @default(uuid())
+  tenantId   String
+  userId     String
+  roleId     String
+  assignedAt DateTime  @default(now())
+  createdBy  String?
+  createdAt  DateTime  @default(now())
+  updatedBy  String?
+  updatedAt  DateTime  @updatedAt
+  deletedBy  String?
+  deletedAt  DateTime?
+  isDelete   Boolean   @default(false)
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role      @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId], name: "userId_roleId")
+  @@index([tenantId])
+}
+
+model TenantSetting {
+  id        String    @id @default(uuid())
+  tenantId  String    @unique
+  settings  Json
+  createdBy String?
+  createdAt DateTime  @default(now())
+  updatedBy String?
+  updatedAt DateTime  @updatedAt
+  deletedBy String?
+  deletedAt DateTime?
+  isDelete  Boolean   @default(false)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+enum LeaveType {
+  PAID
+  UNPAID
+  MENSTRUAL
+  SICK
+}
+
+model LeaveBalance {
+  id              String    @id @default(uuid())
+  tenantId        String
+  userId          String
+  leaveType       LeaveType
+  totalBalance    Decimal   @default(0) @db.Decimal(10, 4)
+  approvedBalance Decimal   @default(0) @db.Decimal(10, 4)
+  pendingBalance  Decimal   @default(0) @db.Decimal(10, 4)
+  createdBy       String?
+  createdAt       DateTime  @default(now())
+  updatedBy       String?
+  updatedAt       DateTime  @updatedAt
+  deletedBy       String?
+  deletedAt       DateTime?
+  isDelete        Boolean   @default(false)
+  tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, leaveType], name: "userId_leaveType")
+  @@index([userId])
+  @@index([tenantId])
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Leave {
+  id             String      @id @default(uuid())
+  tenantId       String
+  userId         String
+  leaveType      LeaveType
+  startDate      DateTime
+  endDate        DateTime
+  days           Decimal     @db.Decimal(10, 4)
+  reason         String?
+  status         LeaveStatus @default(PENDING)
+  approvedBy     String?
+  approvedAt     DateTime?
+  rejectedReason String?
+  createdBy      String?
+  createdAt      DateTime    @default(now())
+  updatedBy      String?
+  updatedAt      DateTime    @updatedAt
+  deletedBy      String?
+  deletedAt      DateTime?
+  isDelete       Boolean     @default(false)
+  tenant         Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tenantId])
+  @@index([status])
+  @@index([leaveType])
+}
+
+model Holiday {
+  id          String    @id @default(uuid())
+  tenantId    String
+  name        String
+  date        DateTime
+  isTentative Boolean   @default(false)
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+  updatedBy   String?
+  updatedAt   DateTime  @updatedAt
+  deletedBy   String?
+  deletedAt   DateTime?
+  isDelete    Boolean   @default(false)
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([date])
+}
+
+model AuditLog {
+  id        String    @id @default(uuid())
+  tenantId  String
+  actorType String
+  actorId   String
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json?
+  createdBy String?
+  createdAt DateTime  @default(now())
+  updatedBy String?
+  updatedAt DateTime  @updatedAt
+  deletedBy String?
+  deletedAt DateTime?
+  isDelete  Boolean   @default(false)
+  tenant    Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([actorId])
+  @@index([entity, entityId])
+}
+
+model Permission {
+  id              String           @id @default(uuid())
+  tenantId        String?
+  name            String
+  resource        String
+  action          String
+  description     String?
+  createdBy       String?
+  createdAt       DateTime         @default(now())
+  updatedBy       String?
+  updatedAt       DateTime         @updatedAt
+  deletedBy       String?
+  deletedAt       DateTime?
+  isDelete        Boolean          @default(false)
+  tenant          Tenant?          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rolePermissions RolePermission[]
+
+  @@unique([resource, action, tenantId], name: "resource_action_tenantId")
+  @@index([resource])
+  @@index([action])
+  @@index([tenantId])
+}
+
+model RolePermission {
+  id           String     @id @default(uuid())
+  tenantId     String
+  roleId       String
+  permissionId String
+  createdBy    String?
+  createdAt    DateTime   @default(now())
+  updatedBy    String?
+  updatedAt    DateTime   @updatedAt
+  deletedBy    String?
+  deletedAt    DateTime?
+  isDelete     Boolean    @default(false)
+  tenant       Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId], name: "roleId_permissionId")
+  @@index([roleId])
+  @@index([permissionId])
+  @@index([tenantId])
+}
+
+model Policy {
+  id          String    @id @default(uuid())
+  tenantId    String
+  title       String
+  description String?
+  fileName    String
+  filePath    String
+  fileSize    Int
+  mimeType    String
+  createdBy   String?
+  createdAt   DateTime  @default(now())
+  updatedBy   String?
+  updatedAt   DateTime  @updatedAt
+  deletedBy   String?
+  deletedAt   DateTime?
+  isDelete    Boolean   @default(false)
+  tenant      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}

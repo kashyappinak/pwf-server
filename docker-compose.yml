@@ -1,0 +1,80 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: pinak-work-force-server
+    ports:
+      - "${PORT:-5000}:5000"
+    # Load environment variables from .env file (for production)
+    # Create .env file from .env.example and fill in your values
+    env_file:
+      - .env
+
+    # Environment variables (can override .env file values)
+    # Variables are loaded from .env file first, then these override if needed
+    environment:
+      # Application Configuration
+      - NODE_ENV=${NODE_ENV:-production}
+      - PORT=${PORT:-5000}
+      - TZ=${TZ:-UTC}
+      - API_PREFIX=${API_PREFIX:-api}
+      - APP_NAME=${APP_NAME:-Pinak Work Force}
+      - APP_VERSION=${APP_VERSION:-1.0.0}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+
+      # Database Configuration (REQUIRED - must be set in .env)
+      - DATABASE_URL=${DATABASE_URL}
+      - DB_POOL_MAX=${DB_POOL_MAX:-10}
+
+      # JWT Configuration (REQUIRED - must be set in .env)
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRATION=${JWT_EXPIRATION:-24h}
+      - JWT_REFRESH_SECRET=${JWT_REFRESH_SECRET}
+      - JWT_REFRESH_EXPIRATION=${JWT_REFRESH_EXPIRATION:-7d}
+
+      # Super Admin Configuration (optional)
+      - SUPER_ADMIN_EMAIL=${SUPER_ADMIN_EMAIL:-superadmin@pinakworkforce.com}
+      - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD}
+
+      # Password Hashing
+      - SALT_ROUNDS=${SALT_ROUNDS:-10}
+    volumes:
+      # Persist uploads directory
+      - ./uploads:/app/uploads
+    restart: unless-stopped
+    healthcheck:
+      test: [ "CMD", "node", "-e", "require('http').get('http://localhost:5000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})" ]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 40s
+    depends_on:
+      - db
+    networks:
+      - pinak-network
+
+  db:
+    image: postgres:16-alpine
+    container_name: pinak-work-force-db
+    environment:
+      - POSTGRES_USER=${DB_USERNAME:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+      - POSTGRES_DB=${DB_NAME:-pinak_workforce}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    restart: unless-stopped
+    networks:
+      - pinak-network
+
+volumes:
+  postgres_data:
+
+
+networks:
+  pinak-network:
+    driver: bridge
